@@ -45,7 +45,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if grep -nE '\b(sorry|sorryAx|admit|axiom|native_decide|unsafe|implemented_by)\b' lean/SealevelCommute.lean; then
+          if sed 's/--.*$//' lean/SealevelCommute.lean | grep -nE '\b(sorry|sorryAx|admit|axiom|native_decide|unsafe|implemented_by)\b'; then
             echo "ERROR: Forbidden proof token detected in lean/SealevelCommute.lean"
             exit 1
           fi
