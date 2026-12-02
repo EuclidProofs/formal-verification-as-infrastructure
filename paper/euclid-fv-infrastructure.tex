@@ -1,0 +1,574 @@
+\documentclass[11pt,letterpaper]{article}
+
+% ---------- Engine: XeLaTeX ----------
+\usepackage{fontspec}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{unicode-math}
+% Latin Modern Roman & Sans are fontspec's built-in defaults via TeX OTF bundles
+\setmathfont{latinmodern-math.otf}
+\setmonofont{DejaVuSansMono}[
+  Extension = .ttf,
+  UprightFont = *,
+  BoldFont = *-Bold,
+  ItalicFont = *-Oblique,
+  BoldItalicFont = *-BoldOblique,
+  Scale = 0.80,
+]
+
+\usepackage[margin=1in]{geometry}
+\usepackage{microtype}
+\usepackage{booktabs,tabularx,array}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{fvextra}
+\usepackage[font=small,labelfont=bf,labelsep=period]{caption}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\PassOptionsToPackage{hyphens}{url}
+\usepackage[hidelinks]{hyperref}
+\def\UrlBreaks{\do\/\do-\do_\do.\do?\do&\do=}
+
+\definecolor{euclidnavy}{HTML}{14213D}
+\definecolor{codegray}{HTML}{F6F6F4}
+\definecolor{rulegray}{HTML}{B8B8B8}
+\definecolor{kw}{HTML}{14213D}
+\definecolor{cm}{HTML}{6B6B6B}
+
+\hypersetup{colorlinks=true,linkcolor=euclidnavy,citecolor=euclidnavy,urlcolor=euclidnavy,
+  pdftitle={Formal Verification as Infrastructure: Lean 4, State-Transition Models for High-Throughput Networks, and the Economics of Mathematical Certainty},
+  pdfauthor={Euclid Research}}
+
+\titleformat{\section}{\large\bfseries}{\thesection}{0.8em}{}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection}{0.8em}{}
+\titleformat{\paragraph}[runin]{\normalsize\bfseries}{}{}{}[.]
+\titlespacing*{\section}{0pt}{1.6ex plus .4ex}{0.8ex}
+\titlespacing*{\subsection}{0pt}{1.2ex plus .3ex}{0.5ex}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\footnotesize\scshape Euclid Research}
+\fancyhead[R]{\footnotesize Formal Verification as Infrastructure}
+\fancyfoot[C]{\footnotesize\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\fancypagestyle{plain}{\fancyhf{}\fancyfoot[C]{\footnotesize\thepage}\renewcommand{\headrulewidth}{0pt}}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{assumption}[theorem]{Assumption}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\lstdefinelanguage{Lean}{
+  keywords={def,theorem,lemma,structure,inductive,where,fun,match,with,if,then,else,by,let,in,have,show,from,abbrev,namespace,end,open,variable,instance,deriving,Type,Prop,Sort,intro,simp,cases,induction,exact,rfl,omega,unfold,split},
+  sensitive=true,
+  morecomment=[l]{--},
+  morecomment=[s]{/-}{-/},
+  morestring=[b]",
+}
+\lstset{
+  language=Lean,
+  basicstyle=\ttfamily\small,
+  keywordstyle=\color{kw}\bfseries,
+  commentstyle=\color{cm}\itshape,
+  backgroundcolor=\color{codegray},
+  frame=tb, framerule=0.4pt, rulecolor=\color{rulegray},
+  columns=fullflexible, keepspaces=true,
+  xleftmargin=0.6em, xrightmargin=0.6em, framexleftmargin=0.6em, framexrightmargin=0.6em,
+  aboveskip=0.9em, belowskip=0.6em,
+  breaklines=true, showstringspaces=false,
+  captionpos=b, extendedchars=true,
+}
+\renewcommand{\lstlistingname}{Listing}
+
+\newcommand{\State}{\mathsf{State}}
+\newcommand{\Tx}{\mathsf{Tx}}
+\newcommand{\R}{\mathcal{R}}
+\newcommand{\W}{\mathcal{W}}
+\newcommand{\E}{\mathbb{E}}
+
+\setlength{\parskip}{0.35em}
+\setlength{\parindent}{1.2em}
+
+% ================================================================
+\begin{document}
+
+\thispagestyle{plain}
+\begin{center}
+  {\footnotesize\scshape Euclid Research \quad·\quad Technical Report \quad·\quad December 2026}\\[0.2em]
+  \rule{\textwidth}{0.6pt}\\[1.1em]
+  {\LARGE\bfseries Formal Verification as Infrastructure:}\\[0.35em]
+  {\Large Lean~4, State-Transition Models for High-Throughput Networks,\\[0.15em]
+  and the Economics of Mathematical Certainty}\\[1.2em]
+  {\large Euclid Research}\\[0.2em]
+  {\small\url{https://github.com/EuclidProofs/formal-verification-as-infrastructure}}\\[0.9em]
+  \rule{\textwidth}{0.4pt}
+\end{center}
+
+\begin{abstract}
+\noindent
+Security assurance for decentralised protocols is still dominated by the manual audit: a time-boxed, expert review of a code snapshot that produces a report rather than a guarantee. We argue that this model does not scale. As networks such as Solana move toward sub-second deterministic finality and ever-higher transaction throughput, three quantities grow together: the value held by programs, the rate at which adversaries can probe program state, and the frequency with which program code is upgraded. Each of these degrades the protective value of a point-in-time review. We present (i)~an account of the theoretical foundations of the Lean~4 theorem prover and the properties that make it suitable as a certification substrate, chiefly its dependent type theory and a small, independently re-checkable kernel; (ii)~a formal state-transition model of a Solana-style account runtime, including a frame-condition treatment of Sealevel parallel execution under which non-conflicting transactions provably commute, together with a proof that the runtime discharges the frame conditions for every program so that any two transactions with non-conflicting account locks commute whatever code they run, with all commutation, framing, and serialisability results machine-checked in Lean~4; (iii)~a structured comparison of manual audits, fuzzing, and machine-checked proof across ten dimensions, grounded in three historical Solana incidents; and (iv)~a simple expected-loss model showing that the break-even value-at-risk above which formal verification dominates falls monotonically with upgrade frequency and approaches a floor set only by the marginal cost of re-proof. We conclude that, for protocols operating at scale, mathematical certainty over explicitly named properties is not a premium add-on but an economic and architectural requirement, and we state clearly the limits of what such certainty covers.
+
+\vspace{0.6em}
+\noindent\textbf{Keywords:} formal verification; Lean 4; dependent type theory; Solana; Sealevel; smart-contract security; state-transition systems; security economics.
+\end{abstract}
+
+% ================================================================
+\section{Introduction}
+
+A deployed smart contract is a state-transition function exposed to every participant on the network, holding assets whose custody depends on nothing except the correctness of that function. Unlike conventional software, it has no perimeter, no privileged operator able to quietly roll back an erroneous transfer, and (on high-throughput chains) very little time between a malicious transaction's inclusion and its irreversible settlement.
+
+The industry's dominant response has been the third-party audit. Audits are valuable: experienced reviewers find real defects, especially in design and economic logic that no automated tool would flag. But an audit has a fixed epistemic character. It is a \emph{sample} of expert attention over a \emph{snapshot} of code, and its output is a document asserting that certain issues were found, not that others are absent. The absence of findings is evidence, not proof.
+
+Formal verification offers a different kind of output: a machine-checked proof that a program satisfies a stated property for \emph{every} input and \emph{every} reachable state. Historically its cost confined it to aerospace, microkernels and compilers~\cite{klein2009sel4,leroy2009compcert}. Two developments change that calculus. First, interactive theorem provers have matured into practical engineering tools; Lean~4 in particular is both a proof assistant and an efficient general-purpose programming language~\cite{demoura2021lean4}. Second, the economics of the protected asset have shifted: decentralised programs now hold sums that would justify verification effort in any other industry, and they are upgraded far more often than the audit cycle can track.
+
+\paragraph{Thesis} As decentralised protocols scale in value, throughput and rate of change, the expected loss attributable to undetected code defects grows linearly in value-at-risk while the cost of proof does not. Beyond a computable threshold, machine-checked verification of explicitly named properties is the cheaper strategy, and re-proving on every upgrade becomes a structural requirement rather than an optional practice.
+
+\paragraph{Contributions}
+\begin{enumerate}[leftmargin=1.6em,itemsep=0.15em,topsep=0.2em]
+  \item A concise treatment of the logical foundations of Lean~4 and of its trusted computing base, with attention to what a Lean proof does and does not certify (\S\ref{sec:lean}).
+  \item A formal model of a Solana-style account runtime as a labelled transition system, with an inductive-invariant principle, a conservation property for value transfer, a commutation theorem for frame-disjoint transactions that underwrites parallel execution, and a proof that the runtime's account-loading and commit discipline makes every program, including adversarial ones, satisfy the frame conditions. The transition-system, commutation, and runtime-framing results are mechanised in Lean~4, with full source in Appendix~\ref{app:lean} (\S\ref{sec:model}).
+  \item An argument that throughput itself erodes the protection afforded by rare-path obscurity, formalised as an exponential discovery model (\S\ref{sec:throughput}).
+  \item A ten-dimension comparative analysis of audits, fuzzing and proof, tested against three historical incidents (\S\ref{sec:compare}).
+  \item An expected-loss model yielding a closed-form break-even value-at-risk, with sensitivity analysis (\S\ref{sec:econ}).
+\end{enumerate}
+
+% ================================================================
+\section{Theoretical Foundations of Lean 4}\label{sec:lean}
+
+\subsection{Propositions as types}
+
+Lean is founded on a dependent type theory, a variant of the Calculus of Inductive Constructions~\cite{carneiro2019lean,demoura2021lean4}. Under the Curry--Howard correspondence, a proposition is a type, and a proof of that proposition is a term inhabiting it. To check a proof is therefore to type-check a term, an operation that is decidable, mechanical and comparatively simple to implement.
+
+Dependency is what makes the system expressive enough for program verification. A type may mention a value, so that the statement ``for every pre-state $s$ and instruction $i$, if $\mathit{step}(s,i)$ succeeds with post-state $s'$ then $\mathit{Inv}(s')$'' is itself a type, $\forall\, s\; i\; s',\ \mathit{Inv}(s) \to \mathit{step}(s,i)=\mathsf{ok}(s') \to \mathit{Inv}(s')$, whose inhabitants are exactly the proofs of the claim.
+
+\subsection{The core calculus}
+
+The relevant features of Lean's kernel logic are the following~\cite{carneiro2019lean}.
+\begin{itemize}[leftmargin=1.4em,itemsep=0.1em,topsep=0.2em]
+  \item \textbf{A non-cumulative universe hierarchy} $\mathsf{Sort}\,u$, with $\mathsf{Prop} = \mathsf{Sort}\,0$ impredicative and $\mathsf{Type}\,u = \mathsf{Sort}\,(u{+}1)$ predicative, avoiding Girard-style paradoxes while permitting quantification over all propositions.
+  \item \textbf{Inductive families} with automatically generated recursors, from which natural numbers, machine integers, lists, finite maps and program syntax trees are all defined, and through which structural induction is obtained.
+  \item \textbf{Definitional proof irrelevance}: any two proofs of the same proposition are definitionally equal, so programs never computationally depend on which proof was supplied.
+  \item \textbf{Primitive quotient types}, from which function extensionality is derived as a theorem rather than postulated.
+  \item \textbf{A minimal axiom set}: propositional extensionality, quotient soundness, and the axiom of choice (which yields classical logic). Every axiom a theorem depends on can be listed mechanically with \texttt{\#print axioms}.
+\end{itemize}
+
+\subsection{The trusted computing base}
+
+The most important engineering property of Lean for certification purposes is its adherence to the \emph{de~Bruijn criterion}: the large, complex parts of the system (the elaborator, the tactic framework, automation, and any AI-assisted proof search) produce explicit proof terms, and only a small kernel must be trusted to check them. A bug in a tactic can cause a proof attempt to fail; it cannot cause an invalid proof to be accepted.
+
+Two consequences follow. First, proofs exported from Lean can be re-checked by independent kernel implementations, so a third party need not trust the toolchain that produced a certificate. Second, the provenance of a proof is irrelevant to its validity. A proof found by a human, a tactic, or a language-model agent is exactly as trustworthy as any other once the kernel accepts it. This property is what makes large-scale, automated proof generation viable, and it is the foundation on which certificate-based assurance rests.
+
+\begin{remark}
+Certain conveniences enlarge the trusted base. The \texttt{native\_decide} tactic evaluates a decision procedure by compiled code and introduces an axiom trusting the compiler. A certification regime should either forbid such axioms or report them explicitly alongside every certificate; \texttt{\#print axioms} makes this auditable.
+\end{remark}
+
+\subsection{Lean as a programming language}
+
+Lean~4 is implemented largely in Lean itself and compiles to efficient native code~\cite{demoura2021lean4}. For protocol verification this matters in three ways: (i) the executable model of a runtime and the object of proof are the same artefact, eliminating a class of transcription errors; (ii) models can be run against recorded mainnet transactions for differential testing, giving empirical evidence that the model is faithful; and (iii) domain-specific automation is written in the same language as the proofs, through Lean's hygienic macro and metaprogramming framework. The community library Mathlib~\cite{mathlib2020} supplies the algebra, order theory and finite-set reasoning that program proofs routinely need.
+
+% ================================================================
+\section{Modelling State Transitions on a High-Throughput Network}\label{sec:model}
+
+We now give a model of a Solana-style runtime at the level of abstraction needed to state program-level security properties. The model is deliberately small; its purpose is to make the structure of the verification argument explicit.
+
+\subsection{Accounts and state}
+
+Solana separates code from data: programs are stateless and operate on accounts passed to them by the transaction~\cite{yakovenko2018solana}. An account carries a lamport balance, an owning program, opaque data, and an executable flag.
+
+\begin{definition}[State]\label{def:state}
+Let $\mathsf{Key}$ be the set of 32-byte public keys. An \emph{account} is a record $a = (\ell, o, d, x)$ with balance $\ell \in [0, 2^{64})$, owner $o \in \mathsf{Key}$, data $d$, and flag $x$. A \emph{state} is a total function $\sigma : \mathsf{Key} \to \mathsf{Account}$; absent accounts are represented by the zero account.
+\end{definition}
+
+\begin{lstlisting}[caption={State and checked transfer. Aliasing and overflow are explicit failure cases. (Illustrative excerpt using Mathlib's \texttt{Function.update}; the mechanised proofs in Appendix~\ref{app:lean} use core Lean~4 only.)},label={lst:state}]
+structure Account where
+  lamports : Nat        -- invariant: lamports < 2^64
+  owner    : Key
+  data     : ByteArray
+  exec     : Bool
+
+abbrev State := Key → Account
+
+inductive Err where
+  | aliased | insufficient | overflow | notOwner
+
+def transfer (s : State) (pid src dst : Key) (amt : Nat) : Except Err State :=
+  if src = dst then .error .aliased
+  else if (s src).owner ≠ pid then .error .notOwner
+  else if (s src).lamports < amt then .error .insufficient
+  else if (s dst).lamports + amt ≥ 2^64 then .error .overflow
+  else
+    let s1 := Function.update s  src { s src with lamports := (s src).lamports - amt }
+    .ok (Function.update s1 dst { s dst with lamports := (s dst).lamports + amt })
+\end{lstlisting}
+
+The explicit \texttt{aliased} branch is not cosmetic. Solana instructions receive accounts as a list, and the same key may appear in several positions; programs that assume distinct accounts and then read, modify and write back two ``different'' balances can create value from nothing. In the model, removing that check makes the conservation theorem below \emph{false}, and the proof attempt fails at precisely the case $\mathit{src} = \mathit{dst}$. This illustrates the general mechanism by which proof surfaces defects: an unprovable goal is a concrete counterexample class.
+
+\begin{proposition}[Conservation]\label{prop:conserve}
+Let $\Sigma(\sigma) = \sum_{k \in K} \sigma(k).\ell$ over any finite key set $K$ containing $\mathit{src}$ and $\mathit{dst}$. If $\mathit{transfer}(\sigma, p, \mathit{src}, \mathit{dst}, n) = \mathsf{ok}(\sigma')$ then $\Sigma(\sigma') = \Sigma(\sigma)$, and every balance in $\sigma'$ remains below $2^{64}$.
+\end{proposition}
+
+\begin{proof}[Proof sketch]
+Success implies $\mathit{src} \neq \mathit{dst}$, $\sigma(\mathit{src}).o = p$, $n \le \sigma(\mathit{src}).\ell$, and $\sigma(\mathit{dst}).\ell + n < 2^{64}$. The two updates touch distinct keys; the sum changes by $-n$ at $\mathit{src}$ and $+n$ at $\mathit{dst}$, with the subtraction exact over $\mathbb{N}$ by the third condition. All other keys are unchanged by the frame property of \texttt{Function.update}. The $2^{64}$ bound at $\mathit{dst}$ follows from the fourth condition, and at $\mathit{src}$ (since $\sigma(\mathit{src}).\ell - n \le \sigma(\mathit{src}).\ell$) and all untouched keys from the pre-state bound of Definition~\ref{def:state}.
+\end{proof}
+
+\subsection{Programs as transition systems}
+
+\begin{definition}[Transition system]
+A program $P$ induces a partial transition function $\mathit{step}_P : \State \times \mathsf{Instr} \rightharpoonup \State$ (represented via \texttt{Except Err State} in Listing~\ref{lst:inv}, where a successful step returns $\mathsf{ok}(\sigma')$). The \emph{reachable} states from an initial state $\sigma_0$ are the least set $\mathcal{S}$ with $\sigma_0 \in \mathcal{S}$ and closed under successful steps.
+\end{definition}
+
+Almost every safety property of interest (solvency, supply caps, access control, conservation of value) is an invariant over reachable states, and is proved by the following principle.
+
+\begin{theorem}[Inductive invariant]\label{thm:inv}
+If $\mathit{Inv}(\sigma_0)$ and $\forall\,\sigma\; i\; \sigma'.\ \mathit{Inv}(\sigma) \wedge \mathit{step}_P(\sigma,i) = \sigma' \Rightarrow \mathit{Inv}(\sigma')$, then $\mathit{Inv}$ holds on every reachable state.
+\end{theorem}
+
+\begin{lstlisting}[caption={The inductive-invariant principle; the proof is induction on the reachability derivation.},label={lst:inv}]
+inductive Reachable (step : State → Instr → Except Err State) (s0 : State) : State → Prop
+  | init : Reachable step s0 s0
+  | next {s s' i} : Reachable step s0 s → step s i = .ok s' → Reachable step s0 s'
+
+theorem invariant_of_inductive {step s0} (Inv : State → Prop)
+    (h0 : Inv s0)
+    (hstep : ∀ s i s', Inv s → step s i = .ok s' → Inv s') :
+    ∀ s, Reachable step s0 s → Inv s := by
+  intro s hr
+  induction hr with
+  | init => exact h0
+  | next _ hs ih => exact hstep _ _ _ ih hs
+\end{lstlisting}
+
+The quantifier structure is the crux of the comparison with testing. Theorem~\ref{thm:inv} ranges over \emph{all} reachable states and \emph{all} instructions, including those that no test, fuzzer or reviewer constructed. The proof obligation is local (one step at a time) while the guarantee is global (every execution, of any length).
+
+\subsection{Parallel execution and commutation}
+
+Solana's Sealevel runtime executes transactions in parallel by requiring each to declare, in advance, the accounts it reads and writes~\cite{yakovenko2019sealevel}. The scheduler runs transactions concurrently whenever their declared sets do not conflict. Correctness of this design, namely that any parallel schedule is equivalent to some sequential one, is a theorem about the transition system, and it can be stated and proved in the same framework as program properties.
+
+\begin{definition}[Framed transaction]
+A transaction $t$ consists of a read set $\R_t$, a write set $\W_t$, and a total function $t : \State \to \State$ satisfying the conditions below. A failed transaction is any outcome confined to $\W_t$, such as a fee charged to a writable fee payer:
+\begin{enumerate}[label=(F\arabic*),leftmargin=2.4em,itemsep=0.1em,topsep=0.2em]
+  \item \emph{Frame}: $k \notin \W_t \Rightarrow t(\sigma)(k) = \sigma(k)$.
+  \item \emph{Locality}: if $\sigma$ and $\tau$ agree on $\R_t \cup \W_t$, then $t(\sigma)$ and $t(\tau)$ agree on $\W_t$.
+\end{enumerate}
+\end{definition}
+
+\begin{theorem}[Commutation of non-conflicting transactions]\label{thm:commute}
+If $\W_{t_1} \cap (\R_{t_2} \cup \W_{t_2}) = \emptyset$ and $\W_{t_2} \cap (\R_{t_1} \cup \W_{t_1}) = \emptyset$, then $t_2 \circ t_1 = t_1 \circ t_2$.
+\end{theorem}
+
+\begin{proof}
+Fix $\sigma$ and a key $k$; we show $t_2(t_1(\sigma))(k) = t_1(t_2(\sigma))(k)$. The hypotheses imply $\W_{t_1} \cap \W_{t_2} = \emptyset$, giving three cases.
+\emph{Case $k \in \W_{t_1}$.} Then $k \notin \W_{t_2}$, so by (F1) the left side equals $t_1(\sigma)(k)$ and the right side equals $t_1(t_2(\sigma))(k)$. Since $\W_{t_2}$ is disjoint from $\R_{t_1} \cup \W_{t_1}$, (F1) for $t_2$ gives that $\sigma$ and $t_2(\sigma)$ agree on $\R_{t_1} \cup \W_{t_1}$; (F2) for $t_1$ then gives $t_1(\sigma)(k) = t_1(t_2(\sigma))(k)$.
+\emph{Case $k \in \W_{t_2}$.} Symmetric.
+\emph{Case $k$ in neither.} Both sides equal $\sigma(k)$ by two applications of (F1).
+\end{proof}
+
+\begin{corollary}[Serialisability]\label{cor:serial}
+Swapping two adjacent non-conflicting transactions anywhere in a schedule leaves the final state unchanged. Hence all sequential orderings of a batch of pairwise non-conflicting transactions produce the same final state, so any concurrent execution equivalent to one sequential ordering is equivalent to every other.
+\end{corollary}
+
+\paragraph{Mechanisation} Theorem~\ref{thm:inv}, Theorem~\ref{thm:commute} and the adjacent-swap form of Corollary~\ref{cor:serial} are machine-checked in Lean~4 using the core library only (Appendix~\ref{app:lean}). Conditions (F1) and (F2) are fields of the transaction structure, so any transaction to which the theorem is applied must come with proofs that it satisfies them. The kernel reports that the invariant principle depends on no axioms, and that the commutation and swap theorems depend only on Lean's three standard axioms (\texttt{propext}, \texttt{Classical.choice}, \texttt{Quot.sound}), with no unfinished proof steps.
+
+Section~\ref{sec:runtimeframe} shows that (F1) and (F2) are enforced by the runtime for every program. Programs nonetheless rely on further assumptions about their inputs that the scheduler does not check: that an account is owned by the expected program, that a ``sysvar'' account is genuine, that two keys are distinct. These are properties of individual programs, not of the runtime, and they are precisely the conditions that formal specifications make explicit.
+
+\subsection{Runtime framing: (F1) and (F2) hold for every program}\label{sec:runtimeframe}
+
+Theorem~\ref{thm:commute} assumes (F1) and (F2). We now show that these are not obligations on individual programs. They follow from the runtime's account discipline alone, for any program whatsoever.
+
+\begin{definition}[Runtime execution]
+A message $m$ declares a set of loaded keys $L_m$, a writable subset $W_m \subseteq L_m$, and a fee payer $p_m \in W_m$. A runtime $\mathcal{E}$ consists of a fee rule depending only on the block environment and the fee payer's account $\sigma(p_m)$, and a post-execution check whose inputs are restricted to $L_m$. A program $P$ is an \emph{arbitrary} function from the block environment (sysvars) and the restriction $\sigma|_{L_m}$ to either a failure or a proposed state. Execution $\mathit{exec}_{\mathcal{E},P,m}$ charges the fee to $p_m$ (dropping the transaction if it cannot be paid), runs $P$ on the declared accounts only, applies the check, and commits the proposal on $W_m$ alone; on failure, only the fee is kept.
+\end{definition}
+
+\begin{theorem}[Runtime framing]\label{thm:runtimeframe}
+For every runtime $\mathcal{E}$, environment, message $m$ and program $P$, $\mathit{exec}_{\mathcal{E},P,m}$ is a framed transaction with $\W = W_m$ and $\R = L_m \mathbin{\backslash} W_m$.
+\end{theorem}
+
+\begin{corollary}[Sealevel lock rule]\label{cor:locks}
+If neither of $m_1, m_2$ declares writable a key that the other declares at all, then $\mathit{exec}_{\mathcal{E},P_2,m_2} \circ \mathit{exec}_{\mathcal{E},P_1,m_1} = \mathit{exec}_{\mathcal{E},P_1,m_1} \circ \mathit{exec}_{\mathcal{E},P_2,m_2}$ for \emph{all} programs $P_1, P_2$.
+\end{corollary}
+
+Because $P$ ranges over arbitrary functions, Theorem~\ref{thm:runtimeframe} covers malicious programs, multi-instruction transactions and cross-program invocations, since all of these can only observe and propose changes to declared accounts. Both results are machine-checked (Appendix~\ref{app:lean}, \texttt{toTx} and \texttt{exec\_commute} in \texttt{Euclid.Runtime}). The check may be any function of the declared accounts, so the result is robust to the runtime's actual rule set (read-only accounts unchanged, ownership rules, lamport conservation).
+
+The consequence for verification practice is a clean division of labour. Parallel-execution safety is a property of the runtime and needs no per-program proof. Per-program proofs are reserved for what actually varies between programs: solvency, supply, access control and arithmetic correctness. What remains is to show that the production runtime implements this discipline, which we return to in Section~\ref{sec:limits}.
+
+\subsection{Throughput as an adversarial sampling rate}\label{sec:throughput}
+
+High throughput is ordinarily treated as a performance property. We argue it is also a security parameter. Consider a latent defect triggered only by states in a set $B$, and suppose an adversarial process probes reachable states independently at rate $r$, each probe landing in $B$ with probability $\mu(B)$ (sampling distinct states without replacement only accelerates discovery).
+
+\begin{proposition}[Exponential discovery]
+Under a Poisson model of probing, the probability that the defect remains undiscovered after time $t$ is $e^{-r\mu(B)t}$, with expected time to discovery $1/(r\mu(B))$.
+\end{proposition}
+
+Two observations follow. First, ``rare path'' defects, those with small $\mu(B)$ that slip past test suites and reviewers, are protected only by obscurity, and that protection decays at a rate proportional to $r$. As network capacity and on-chain activity grow, so does the rate at which adversaries, simulators and searchers explore state. Second, review and testing sample at a rate $r_{\text{test}} \ll r$ and only before deployment, whereas the adversary samples continuously afterwards. A proof, by contrast, has no dependence on $\mu(B)$ at all: the invariant holds on $B$ whether or not $B$ was ever visited.
+
+Finality compounds this. Solana's Alpenglow consensus upgrade, which went live on mainnet in October 2026, targets deterministic finality of roughly 150\,ms, down from approximately 12.8\,s under TowerBFT~\cite{alpenglow,cointelegraph2026alpenglow}. Faster finality is a clear benefit to users, but it further narrows the window in which monitoring systems can detect and halt an exploit before it settles. Incident-response times on Solana have improved from hours or days in 2020--2022 to minutes in 2024--2025~\cite{helius2025hacks}; even so, response measured in minutes is several orders of magnitude slower than settlement measured in milliseconds. Defences must increasingly act \emph{before} deployment.
+
+% ================================================================
+\section{Comparative Analysis: Audits, Fuzzing, and Proof}\label{sec:compare}
+
+Table~\ref{tab:compare} compares the three dominant assurance methods across ten dimensions. The methods are complements, not substitutes; the comparison is intended to identify which guarantees each can and cannot provide.
+
+\begin{table}[ht]
+\centering
+\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{2.7cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Dimension} & \textbf{Manual audit} & \textbf{Fuzzing / property testing} & \textbf{Formal verification (Lean 4)} \\
+\midrule
+Nature of guarantee & Expert opinion; absence of findings & Absence of counterexamples in sampled executions & Universal: holds on all inputs and reachable states \\
+State-space coverage & Reviewer attention; unquantified & Sampled; biased toward reachable-by-mutation paths & Complete, relative to the model \\
+Output artefact & PDF report & Corpus, harnesses, coverage data & Machine-checkable proof certificate \\
+Third-party verifiability & Requires trust in the firm & Re-runnable, but non-exhaustive & Re-checkable by an independent kernel \\
+Behaviour under upgrade & Stale on first change; re-engagement needed & Re-runnable in CI & Re-checked in CI; breakage localised to affected lemmas \\
+Cost structure & Linear in code size and per engagement & Low marginal cost; compute-bound & High initial; low marginal maintenance \\
+Design and economic flaws & Strong (human judgement) & Weak unless encoded as properties & Only if the economic property is specified \\
+Dependence on specification & Implicit; reviewer's mental model & Explicit properties, informally chosen & Explicit, formal, reviewable \\
+Typical duration & Weeks & Continuous & Weeks to months initially; minutes per re-check \\
+Characteristic failure & Missed case under time pressure & Rare path never sampled & Wrong or incomplete specification; model gap \\
+\bottomrule
+\end{tabularx}
+\caption{Comparison of assurance methods. ``Complete, relative to the model'' is the key qualifier on proof: the guarantee is exactly as strong as the specification and the fidelity of the semantics it is stated against.}
+\label{tab:compare}
+\end{table}
+
+\subsection{Evidence from historical incidents}
+
+Table~\ref{tab:incidents} tests the comparison against three well-documented Solana incidents. For each, we ask whether the root cause is expressible as a program-level property that a proof would have been required to establish.
+
+\begin{table}[ht]
+\centering
+\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{2.2cm} >{\raggedright\arraybackslash}p{1.6cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Incident} & \textbf{Prior review} & \textbf{Root cause} & \textbf{Expressible as a proof obligation?} \\
+\midrule
+Wormhole bridge (Feb.\ 2022; $\approx$\$320M) & Audited & Insufficient validation of a system-variable account during signature verification, allowing a forged account to be accepted~\cite{pine2025history,everstake2022} & \textbf{Yes.} ``A message is accepted only if the instructions sysvar is the genuine one and contains a valid guardian-signature verification'' is an account-identity precondition. \\
+Cashio (Mar.\ 2022; $\approx$\$52M) & Not audited & Collateral-token validation flaw permitting mint against worthless collateral~\cite{ackee2022} & \textbf{Yes.} ``Supply increases only against validated collateral of the declared mint'' is a direct invariant (Thm.~\ref{thm:inv}). \\
+Mango Markets (Oct.\ 2022; $\approx$\$116M) & Audited & Oracle price manipulation via thin markets; code behaved as written~\cite{helius2025hacks} & \textbf{Only partially.} No code defect. A proof can certify bounded-loss properties \emph{given} an oracle model, but cannot certify that the oracle reflects fair value. \\
+\bottomrule
+\end{tabularx}
+\caption{Three Solana incidents classified by whether the root cause falls within the scope of program-level verification.}
+\label{tab:incidents}
+\end{table}
+
+The pattern is instructive in both directions. Two of the three losses stem from missing input validation, a class that formal specifications force into the open, because a proof cannot proceed without knowing which accounts are genuine. The Wormhole case shows that an audit does not reliably close this class: the program had been reviewed, and the defect lay in an edge-case interaction with runtime mechanics~\cite{pine2025history}. The Mango case marks the boundary: verification certifies conformance to a specification, and a specification that trusts a manipulable oracle certifies the wrong thing faithfully.
+
+\subsection{The upgrade problem}
+
+The most consequential difference in Table~\ref{tab:compare} is behaviour under change. Recent data suggests this is where losses now concentrate. Immunefi reports that Solana protocols lost at least \$347M to hacks in 2026, 29\% of DeFi protocol hack losses and the most of any single chain, and that over half of the affected protocols had been live for more than a year at the time of exploit~\cite{immunefi2026}. The same analysis notes that each upgrade adds code the last audit never saw while older code continues to hold funds~\cite{immunefi2026}.
+
+An audit certifies a commit hash. A proof certifies a \emph{relationship} between code and specification, which is re-established mechanically for every commit. When an upgrade breaks a property, the failure is reported at the specific lemma whose obligation no longer holds, which is a precise and actionable signal that no diff review provides.
+
+\subsection{What verification does not cover}
+
+Intellectual honesty about scope is essential to the argument. Formal verification of program logic does not address: private-key compromise and operational security; social engineering and insider threats; oracle integrity and market-structure manipulation (except relative to an explicit model); defects in the trusted base (compiler, runtime, kernel) outside the verified boundary; and specifications that are themselves wrong. The industry's largest loss events are frequently of the first kind. Chainalysis attributes more than \$3.4B of 2025 crypto theft largely to a few service-level breaches, led by the \$1.5B Bybit compromise, while reporting that DeFi hacks remained comparatively suppressed~\cite{chainalysis2025}. Verification is therefore one layer of a defence-in-depth posture, the layer that converts the code-defect class from a probabilistic risk into a specified, bounded one.
+
+% ================================================================
+\section{An Economic Model of Assurance}\label{sec:econ}
+
+We now make the economic argument quantitative. The model is intentionally simple; its value lies in the shape of the break-even curve rather than in any particular parameter estimate.
+
+\subsection{Setup}
+
+Consider a protocol with value-at-risk $V$ that ships $\lambda$ code changes per year. Let:
+\begin{itemize}[leftmargin=1.4em,itemsep=0.1em,topsep=0.2em]
+  \item $q$: probability that a given change introduces a critical defect that escapes the existing review process (audits, tests, monitoring);
+  \item $\varphi \in [0,1]$: fraction of critical-defect probability mass falling in the property class $\mathcal{P}$ covered by the specification;
+  \item $\varepsilon \in [0,1]$: probability that the specification of $\mathcal{P}$ is itself wrong or incomplete, so that the proof certifies the wrong property;
+  \item $c_p$: one-time cost of the initial specification and proof;
+  \item $c_m$: marginal cost of re-establishing the proof after a change.
+\end{itemize}
+We assume, conservatively, that a realised critical defect forfeits $V$, and we hold the existing review process fixed in both regimes, so that verification is evaluated as an \emph{addition} rather than a replacement.
+
+\subsection{Break-even value-at-risk}
+
+Interpreting $V$ as the expected loss per realised critical defect across ongoing upgrades, the expected annual cumulative loss rate without verification is $\lambda q V$ (which also approximates the single-loss probability $1-(1-q)^\lambda$ whenever $\lambda q \ll 1$). With verification of $\mathcal{P}$, defects inside the class are eliminated except through specification error, and the expected loss rate becomes $\lambda q V\,[(1-\varphi) + \varphi\varepsilon]$. The annual reduction in expected loss is therefore
+\begin{equation}
+  \Delta L \;=\; \lambda\, q\, \varphi\, (1-\varepsilon)\, V,
+\end{equation}
+against an annualised cost of $C_F = c_p + \lambda c_m$ (amortising $c_p$ over one year, again conservatively). Equivalently, dividing by $\lambda$ compares the per-upgrade expected loss reduction $q\varphi(1-\varepsilon)V$ against the amortised per-upgrade proof cost $c_p/\lambda + c_m$, which explains the large-$\lambda$ floor below without requiring single-year wipeout probabilities to exceed unity.
+
+\begin{proposition}[Break-even]\label{prop:breakeven}
+Verification is economically justified whenever $V > V^{*}$, where
+\begin{equation}\label{eq:vstar}
+  V^{*} \;=\; \frac{c_p + \lambda c_m}{\lambda\, q\, \varphi\,(1-\varepsilon)}
+  \;=\; \underbrace{\frac{c_p}{\lambda\, q\, \varphi\,(1-\varepsilon)}}_{\text{falls as } \lambda \text{ grows}}
+  \;+\; \underbrace{\frac{c_m}{q\, \varphi\,(1-\varepsilon)}}_{\text{floor}} .
+\end{equation}
+\end{proposition}
+
+Three structural conclusions follow directly from~\eqref{eq:vstar}.
+\begin{enumerate}[leftmargin=1.6em,itemsep=0.15em,topsep=0.2em]
+  \item \textbf{Linear exposure, constant proof cost.} Expected loss scales with $V$; proof cost does not. A threshold therefore always exists, and every protocol whose value grows without bound eventually crosses it.
+  \item \textbf{Change frequency favours proof.} $V^{*}$ is strictly decreasing in $\lambda$. Fast-moving protocols, which are exactly those that outrun the audit cycle, benefit most, because the fixed proof investment is amortised across every upgrade it protects.
+  \item \textbf{Automation lowers the floor.} As $\lambda \to \infty$, $V^{*} \to c_m / (q\varphi(1-\varepsilon))$. The long-run threshold is governed entirely by the marginal cost of re-proof. Proof repair automation and AI-assisted proof search, whose output remains kernel-checked, drive $c_m$ down, and with it the floor.
+\end{enumerate}
+
+\subsection{Illustrative calibration}
+
+Market references place typical pre-launch audits at \$15{,}000--\$40{,}000, with complex systems exceeding \$300{,}000~\cite{sherlock2026}, and Rust-based scopes, which are typical on Solana, command a premium over EVM equivalents~\cite{quill2026}. We set $c_p = \$150{,}000$, $c_m = \$5{,}000$, $\varepsilon = 0.10$. The defect-escape rate $q$ and coverage $\varphi$ are not well measured in the public literature, so we report a sensitivity grid rather than a point estimate. All parameters below are \emph{assumptions for illustration}, not empirical measurements.
+
+\begin{table}[ht]
+\centering
+\small
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}l ccc@{}}
+\toprule
+ & \multicolumn{3}{c}{Coverage of critical-defect mass, $\varphi$} \\
+\cmidrule(l){2-4}
+Escape rate per change, $q$ & 0.25 & 0.50 & 0.75 \\
+\midrule
+0.005 & \$26.7M & \$13.3M & \$8.9M \\
+0.010 & \$13.3M & \$6.7M & \$4.4M \\
+0.020 & \$6.7M & \$3.3M & \$2.2M \\
+0.040 & \$3.3M & \$1.7M & \$1.1M \\
+\bottomrule
+\end{tabular}
+\caption{Break-even value-at-risk $V^{*}$ at $\lambda = 6$ changes per year, $c_p = \$150$k, $c_m = \$5$k, $\varepsilon = 0.10$.}
+\label{tab:grid}
+\end{table}
+
+\begin{table}[ht]
+\centering
+\small
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}l cccccc c@{}}
+\toprule
+Changes per year, $\lambda$ & 1 & 2 & 4 & 6 & 12 & 24 & $\infty$ \\
+\midrule
+$V^{*}$ & \$17.2M & \$8.9M & \$4.7M & \$3.3M & \$1.9M & \$1.3M & \$0.56M \\
+\bottomrule
+\end{tabular}
+\caption{Break-even value-at-risk as a function of change frequency, at $q = 0.02$, $\varphi = 0.5$, $\varepsilon = 0.10$. The final column is the floor $c_m / (q\varphi(1-\varepsilon))$.}
+\label{tab:lambda}
+\end{table}
+
+Under these assumptions, a protocol shipping bimonthly upgrades breaks even on verification of half its critical-defect surface at roughly \$3.3M of value-at-risk, and a protocol shipping monthly breaks even below \$2M. Even under the most pessimistic cell of Table~\ref{tab:grid}, the threshold of \$26.7M is well below the value held by major DeFi protocols. The parameters can and should be disputed; the monotone structure of~\eqref{eq:vstar} cannot.
+
+\begin{remark}
+The model omits several effects that strengthen the case: losses beyond $V$ (reputational damage, token-price impact, litigation), the reusability of verified libraries across protocols (which lowers $c_p$ for later adopters), and the composability of proofs. If protocol $A$ is verified against an interface specification that protocol $B$ proves it satisfies, the combined system inherits the guarantee. Audit reports do not compose in this way.
+\end{remark}
+
+% ================================================================
+\section{Architectural Implications}\label{sec:arch}
+
+If proofs are to be infrastructure rather than one-off engagements, the surrounding architecture must treat them as first-class artefacts. We identify four requirements.
+
+\paragraph{Properties, not verdicts} A certificate should name specific properties (``total supply equals the sum of balances''; ``only the upgrade authority can change the fee schedule''; ``no instruction path can debit an account not owned by this program'') rather than assert that a program is ``secure''. Named properties are falsifiable, reviewable and composable; a blanket verdict is none of these.
+
+\paragraph{Binary-level binding} The object that holds funds is the deployed bytecode, not the source. A certificate should be bound to the hash of the deployed program and, where feasible, stated against a formal semantics of the execution environment (for Solana, the sBPF virtual machine), so that compiler behaviour is inside rather than outside the verified boundary. Where proofs are made at the source level, the gap should be stated explicitly in the certificate.
+
+\paragraph{Proof-carrying upgrades} Every upgrade should be accompanied by re-checked proofs of the previously certified properties, verified in continuous integration before deployment. An upgrade that cannot re-establish a certified property should be visible as such to users and integrators, not discovered after the fact.
+
+\paragraph{Public, re-checkable registry} Certificates, specifications and the list of axioms each proof depends on should be published in a registry keyed by program address and bytecode hash, so that any party (a user, an integrator, an insurer, or an agent) can independently re-check a claim with an independent kernel rather than trusting the issuer. The de~Bruijn property of \S\ref{sec:lean} is what makes this trust model possible.
+
+Euclid Research is pursuing this agenda directly, beginning with machine-checked proofs of the transfer-fee arithmetic in Solana's Token-2022 program, published as an open repository~\cite{euclid2026fees}, and with verified optimisation of sBPF bytecode against a Lean model of the Solana virtual machine~\cite{euclid2026optproof}.
+
+% ================================================================
+\section{Limitations and Threats to Validity}\label{sec:limits}
+
+The claims of this paper hold only within stated bounds. We group the threats to validity by the part of the argument they affect.
+
+\begin{itemize}[leftmargin=1.4em,itemsep=0.2em,topsep=0.2em]
+  \item \textbf{Model fidelity.} Every guarantee is relative to a formal semantics, and a semantics that diverges from the deployed runtime yields proofs about a different system. The runtime model of \S\ref{sec:model} omits compute budgets, internal cross-program invocation semantics (such as signer propagation and re-entrancy), rent and account reallocation. Theorem~\ref{thm:runtimeframe} establishes that (F1) and (F2) hold for every program under a model of the runtime's account discipline (covering the outer transaction-level effect of multi-instruction execution and CPIs), so no per-program obligation remains for parallel-execution safety. The open question is whether the production clients (Agave and Firedancer) implement that model. It can be closed by translating the relevant account-loading and commit code into Lean, for example with the Aeneas Rust-to-Lean toolchain, or supported empirically by differential testing against mainnet. The model also treats sysvars as constant within a block, which holds per slot, and does not cover the transaction-deduplication cache, which lies outside account state. Differential testing of executable Lean models against mainnet behaviour reduces this risk but does not remove it.
+  \item \textbf{Specification error.} The parameter $\varepsilon$ is not zero. A proof certifies the property as written, not the property intended. Specifications should therefore be small, reviewed independently of the proofs, and validated against known-bad historical transactions.
+  \item \textbf{Cryptographic assumptions.} Program-level proofs treat signature verification and hashing as sound primitives. They say nothing about the strength of those primitives. In December 2026 the U.S.\ National Security Agency advised National Security System operators to accelerate the transition to post-quantum cryptography immediately, citing disclosures by AI companies that affect some cryptographic systems in current use as well as the longer-term quantum threat~\cite{nsa2026pqc}. A property proved over a signature check is only as strong as the scheme behind it.
+  \item \textbf{Economic parameters.} The escape rate $q$ and coverage $\varphi$ are not well measured in public data. Our conclusions rest on the monotone structure of Proposition~\ref{prop:breakeven}, not on the values in Tables~\ref{tab:grid} and~\ref{tab:lambda}.
+  \item \textbf{Scope.} Key management, governance capture, oracle integrity and off-chain infrastructure lie outside program verification. They account for a large share of historical losses.
+\end{itemize}
+
+None of these limitations undermines the central argument; each marks its boundary. The paper establishes three things: that Lean~4 provides a trust model suited to independent certification (\S\ref{sec:lean}); that the core reasoning principles for Solana-style state transitions, namely inductive invariants and the commutation of non-conflicting transactions, can be machine-checked, and that the runtime discharges the frame conditions for every program (\S\ref{sec:model}, Appendix~\ref{app:lean}); and that the break-even value-at-risk for verification falls as upgrade frequency rises (\S\ref{sec:econ}). It does not establish that any deployed program is secure, that the economic parameters take particular values, or that verification replaces operational security. Connecting the runtime model to the production client code, and measuring $q$ and $\varphi$ empirically, are the natural next steps.
+
+% ================================================================
+\section{Conclusion}
+
+Manual audits remain indispensable for design review and economic reasoning, but as the primary assurance mechanism for high-value, frequently upgraded programs on high-throughput networks they are mismatched to the problem. They sample where the adversary enumerates, they certify a snapshot where the code is a stream, and their cost scales with effort while the exposure they protect scales with value.
+
+Lean~4 offers a foundation on which a different model can be built: a small, independently re-checkable kernel; a logic expressive enough to state the properties that matter; and an implementation efficient enough to serve as the executable model it reasons about. Under a simple expected-loss model, the value-at-risk above which proof dominates falls with every additional upgrade and approaches a floor set by the marginal cost of re-proof, a cost that automation is driving down.
+
+The conclusion is not that every line of every protocol should be verified. It is that, for protocols operating at scale, the properties on which custody of funds depends should be named, proved, bound to the deployed binary, re-proved on every change, and published for anyone to check. At that scale, mathematical certainty about named properties is no longer a luxury. It is the cheapest form of security available.
+
+% ================================================================
+\begin{thebibliography}{99}
+\small
+\setlength{\itemsep}{0.15em}
+
+\bibitem{ackee2022} Ackee Blockchain. \emph{2022 Solana Hacks Explained: Cashio.} 2022. \url{https://ackee.xyz/blog/?p=459}
+
+\bibitem{chainalysis2025} The Block. \emph{Crypto hacks hit \$3.4 billion in 2025, attacks on individual wallets rise: Chainalysis.} 18 Dec.\ 2025. \url{https://www.theblock.co/post/382477/crypto-hack-2025-chainalysis}
+
+\bibitem{carneiro2019lean} M.~Carneiro. \emph{The Type Theory of Lean.} Master's thesis, Carnegie Mellon University, 2019.
+
+\bibitem{cointelegraph2026alpenglow} Cointelegraph. \emph{Solana's Alpenglow launches on mainnet, targets 99\% faster finality.} 21 Oct.\ 2026. \url{https://cointelegraph.com/news/solanas-alpenglow-launches-mainnet-99-faster-finality}
+
+\bibitem{demoura2021lean4} L.~de~Moura, S.~Ullrich. The Lean 4 theorem prover and programming language. In \emph{Automated Deduction -- CADE 28}, LNCS 12699, Springer, 2021.
+
+\bibitem{euclid2026optproof} Euclid Research. \emph{euclid-optproof: Proof-carrying Solana sBPF bytecode optimiser verified in Lean~4.} 2026. \url{https://github.com/EuclidProofs/euclid-optproof}
+
+\bibitem{euclid2026lean} Euclid Research. \emph{SealevelCommute.lean: mechanised proofs of the results of Section 3.} 2026. \url{https://github.com/EuclidProofs/formal-verification-as-infrastructure}. Reproduced in Appendix~\ref{app:lean}.
+
+\bibitem{euclid2026fees} Euclid Research. \emph{token-2022-fee-proofs: Lean 4 proofs of Solana Token-2022 transfer-fee arithmetic.} 2026. \url{https://github.com/EuclidProofs/token-2022-fee-proofs}
+
+\bibitem{everstake2022} Everstake. \emph{Solana DeFi Security Risks and Solutions: Top 2022 Exploits.} 2022. \url{https://everstake.one/blog/solana-defi-security-risks-and-solutions-top-2022-exploits}
+
+\bibitem{helius2025hacks} Helius. \emph{Solana Hacks, Bugs, and Exploits: A Complete History.} 2025. \url{https://helius.dev/blog/solana-hacks}
+
+\bibitem{immunefi2026} Immunefi. \emph{Crosshairs on Solana: Its Protocols Account for 29\% of 2026 DeFi Hack Losses.} 2026. \url{https://immunefi.com/blog/research/2026-solana-hacks/}
+
+\bibitem{klein2009sel4} G.~Klein et al. seL4: Formal verification of an OS kernel. In \emph{Proc.\ 22nd ACM Symposium on Operating Systems Principles (SOSP)}, 2009.
+
+\bibitem{alpenglow} Q.~Kniep, J.~Sliwinski, R.~Wattenhofer. \emph{Solana Alpenglow Consensus.} Anza, White paper, 2025.
+
+\bibitem{leroy2009compcert} X.~Leroy. Formal verification of a realistic compiler. \emph{Communications of the ACM}, 52(7), 2009.
+
+\bibitem{mathlib2020} The mathlib Community. The Lean mathematical library. In \emph{Proc.\ 9th ACM SIGPLAN Int.\ Conf.\ on Certified Programs and Proofs (CPP)}, 2020.
+
+\bibitem{nsa2026pqc} National Security Agency. \emph{NSA Advises Immediate Transition to Post-Quantum Cryptography to Protect Nation.} Press release, 2 Dec.\ 2026. \url{https://www.nsa.gov/Press-Room/Press-Releases-Statements/Press-Release-View/Article/4662430/nsa-advises-immediate-transition-to-post-quantum-cryptography-to-protect-nation/}
+
+\bibitem{pine2025history} Pine Analytics. \emph{The History of Solana Security Incidents.} 2025. \url{https://pineanalytics.substack.com/p/the-history-of-solana-security-incidents}
+
+\bibitem{quill2026} QuillAudits. \emph{What Is the Price of a Smart Contract Audit in 2026?} 2026. \url{https://www.quillaudits.com/blog/smart-contract/smart-contract-audit-cost-2026}
+
+\bibitem{sherlock2026} Sherlock. \emph{Smart Contract Audit Cost: What You're Actually Paying For.} 2026. \url{https://sherlock.xyz/post/smart-contract-audit-cost}
+
+\bibitem{yakovenko2018solana} A.~Yakovenko. \emph{Solana: A new architecture for a high performance blockchain.} White paper, 2018.
+
+\bibitem{yakovenko2019sealevel} A.~Yakovenko. \emph{Sealevel: Parallel processing thousands of smart contracts.} Solana Labs, 2019.
+
+\end{thebibliography}
+
+\appendix
+\section{Lean 4 Source for Section 3}\label{app:lean}
+
+The listing below is the complete, self-contained source of the mechanised results~\cite{euclid2026lean}. It uses only the Lean~4 core library and is checked with \texttt{lean SealevelCommute.lean}.
+
+\begin{center}\small\textbf{Listing 3.} SealevelCommute.lean: kernel-checked proofs of Theorems~\ref{thm:inv}, \ref{thm:commute} and~\ref{thm:runtimeframe} and Corollaries~\ref{cor:serial} and~\ref{cor:locks}.\end{center}
+\IfFileExists{../lean/SealevelCommute.lean}{%
+  \VerbatimInput[fontsize=\footnotesize,baselinestretch=0.95,frame=lines,framerule=0.4pt,rulecolor=\color{rulegray},breaklines=true,xleftmargin=0.6em]{../lean/SealevelCommute.lean}%
+}{%
+  \VerbatimInput[fontsize=\footnotesize,baselinestretch=0.95,frame=lines,framerule=0.4pt,rulecolor=\color{rulegray},breaklines=true,xleftmargin=0.6em]{SealevelCommute.lean}%
+}
+\addtocounter{lstlisting}{1}
+
+\noindent Kernel output of the axiom report:
+\begin{lstlisting}[language={},aboveskip=0.4em,belowskip=0.3em,caption={Output of \texttt{\#print axioms}.}]
+'Euclid.Sealevel.invariant_of_inductive' does not depend on any axioms
+'Euclid.Sealevel.commute' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Euclid.Sealevel.runAll_swap' depends on axioms: [propext, Classical.choice, Quot.sound]
+'Euclid.Runtime.toTx' depends on axioms: [Quot.sound]
+'Euclid.Runtime.exec_commute' depends on axioms: [propext, Classical.choice, Quot.sound]
+\end{lstlisting}
+
+\vspace{0.2em}
+\noindent\rule{\textwidth}{0.4pt}\\
+{\footnotesize\noindent\textit{Disclaimer.} This report is a research publication by Euclid Research. It does not constitute a security audit, a guarantee regarding any specific protocol, or investment advice. Economic parameters in Section~\ref{sec:econ} are illustrative assumptions. Incident figures are drawn from the cited public sources.}
+
+\end{document}

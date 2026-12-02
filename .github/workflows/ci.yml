@@ -1,0 +1,102 @@
+name: Verify Lean 4 Proofs & Build Paper
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lean-verify:
+    name: Pure Lean 4 Kernel Verification (Zero Mathlib, Zero Warnings)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Cache Lean 4 toolchain (~/.elan)
+        uses: actions/cache@v4
+        with:
+          path: ~/.elan
+          key: ${{ runner.os }}-fvi-lean-${{ hashFiles('lean/lean-toolchain') }}
+          restore-keys: |
+            ${{ runner.os }}-fvi-lean-
+
+      - name: Install elan & activate pinned Lean 4 toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PATH="$HOME/.elan/bin:$PATH"
+          if ! command -v elan >/dev/null 2>&1; then
+            curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \
+              | sh -s -- -y --default-toolchain none
+          fi
+          TOOLCHAIN="$(tr -d '[:space:]' < lean/lean-toolchain)"
+          elan toolchain install "$TOOLCHAIN"
+          elan default "$TOOLCHAIN"
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+
+      - name: Audit source for forbidden axioms or placeholders
+        shell: bash
+        run: |
+          set -euo pipefail
+          if grep -nE '\b(sorry|sorryAx|admit|axiom|native_decide|unsafe|implemented_by)\b' lean/SealevelCommute.lean; then
+            echo "ERROR: Forbidden proof token detected in lean/SealevelCommute.lean"
+            exit 1
+          fi
+          echo "PASS: Zero forbidden tokens."
+
+      - name: Type-check SealevelCommute.lean & verify core-only axioms
+        shell: bash
+        run: |
+          set -euo pipefail
+          OUT="$(lean lean/SealevelCommute.lean 2>&1)"
+          echo "$OUT"
+          if echo "$OUT" | grep -qiE '(error:|warning:|sorryAx|Lean\.ofReduceBool|Lean\.trustCompiler)'; then
+            echo "ERROR: Warnings, errors, or non-standard axioms detected."
+            exit 1
+          fi
+          echo "$OUT" | grep -q "'Euclid.Sealevel.invariant_of_inductive' does not depend on any axioms"
+          echo "$OUT" | grep -q "'Euclid.Sealevel.commute' depends on axioms: \[propext, Classical.choice, Quot.sound\]"
+          echo "$OUT" | grep -q "'Euclid.Sealevel.runAll_swap' depends on axioms: \[propext, Classical.choice, Quot.sound\]"
+          echo "$OUT" | grep -q "'Euclid.Runtime.toTx' depends on axioms: \[Quot.sound\]"
+          echo "$OUT" | grep -q "'Euclid.Runtime.exec_commute' depends on axioms: \[propext, Classical.choice, Quot.sound\]"
+          echo "PASS: All 5 mechanised results verified on core Lean 4 axioms only."
+
+  paper-build:
+    name: Compile Technical Report PDF (Tectonic XeTeX)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Tectonic
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --proto '=https' --tlsv1.2 -fsSL https://drop-sh.fullyjustified.net | sh
+          chmod +x tectonic
+          sudo mv tectonic /usr/local/bin/tectonic
+          tectonic --version
+
+      - name: Compile paper/euclid-fv-infrastructure.tex
+        shell: bash
+        working-directory: paper
+        run: |
+          set -euo pipefail
+          tectonic euclid-fv-infrastructure.tex
+          test -s euclid-fv-infrastructure.pdf
+          ls -lh euclid-fv-infrastructure.pdf
+
+      - name: Upload compiled PDF artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: euclid-fv-infrastructure-pdf
+          path: paper/euclid-fv-infrastructure.pdf
+          retention-days: 30
